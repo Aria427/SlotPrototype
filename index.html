@@ -1,0 +1,349 @@
+<!doctype html> 
+<html lang="en"> 
+    <head> 
+        <meta charset="UTF-8" />
+        <title>AvatarUX Game Developer Prototype Test</title>
+        <script src="//cdn.jsdelivr.net/npm/phaser@3.11.0/dist/phaser.js"></script>
+
+        /* Game styling */
+        <style type="text/css">
+    
+            html,
+            body {
+                width: 100vw;
+                height: 100vh;
+                margin: 0;
+                border: 0;
+                padding: 0;
+                -webkit-box-sizing: border-box;
+                -moz-box-sizing: border-box;
+                box-sizing: border-box;
+            }
+    
+            *,
+            *::before,
+            *::after {
+                -webkit-box-sizing: inherit;
+                -moz-box-sizing: inherit;
+                box-sizing: inherit;
+            }
+    
+            #slotPrototype {
+                width: 100%;
+                height: 100%;
+                background: #212121;
+    
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+    
+                .payout {
+                    position: absolute;
+                    display: flex;
+                    flex-direction: column;
+                    top: 10rem;
+                    background: white;
+                    padding: 0.5rem;
+                    text-align: center;
+                    font-size: 1.5rem;
+                    text-transform: uppercase;
+    
+                    #payout-value {
+                        font-size: 2.5rem;
+                        font-weight: bolder;
+                    }
+                }
+    
+                .slots {
+                    display: flex;
+    
+                    .slot {
+                        background: white;
+                        box-shadow: 0 0 3px 2px rgba(0, 0, 0, 0.4) inset;
+                        width: 127px;
+                        height: 127px;
+                        overflow: hidden;
+                        border-radius: 1ex;
+                        margin: 0.5vw;
+    
+                        .options {
+                            transition: transform 1s ease-in-out;
+    
+                            .option {
+                                display: flex;
+                                justify-content: center;
+                                align-items: center;
+                                font-size: 3rem;
+                            }
+                        }
+                    }
+                }
+    
+                .buttons {
+                    margin: 2rem 0 2rem 0;
+    
+                    button {
+                        cursor: pointer;
+                        font-size: 1.5rem;
+                        text-transform: uppercase;
+                        padding: 0.75rem;
+                    }
+                }
+
+                .spinInfo {
+                    display: block;
+                    background: white;
+                    padding: 0.5rem;
+                    text-align: center;
+                    font-size: 1.25rem;
+                    text-transform: uppercase;
+
+                    #spin-value {
+                        font-weight: bolder;
+                    }
+                }
+            }
+    </style>
+ </head>
+
+<body>
+
+/* Game Layout */
+<div id="slotPrototype">
+    <div class="payout">
+        <span>Win Amount:</span> 
+        <span id="payout-value"></span>
+    </div>
+
+    <div id="slotMachine" class="slots"></div>
+    
+    <div class="buttons">
+        <button id="spinner">Spin</button>
+    </div>
+
+    <div class="spinInfo">
+        <span>Spins Left:</span> 
+        <span id="spin-value"></span>
+    </div>
+</div>
+
+/* Game Script */
+<script type="text/javascript">
+
+/* Phaser Config */
+var config = {
+    type: Phaser.AUTO,
+    width: 1280,
+    height: 720,
+    scene: {
+        preload: preload,
+        create: create
+    }
+};
+
+/* Game instance */
+const game = new Phaser.Game(config);
+
+const numberOfSlots = 5;            //number of slots i.e. board size
+
+var payoutTotal = 0;                //total amount of payout / winnings
+var numberOfAvailableSpins = 10;    //number of available spins
+var symbols = [];                   //possible symbols in each slot
+
+var payoutElem;                     //HTML element displaying the payout value
+var spinElem;                       //HTML element displaying the remaining number of spins value
+var slotElements;                   //all the HTML elements displaying the slots
+
+/**
+ * Preloads the symbol images used in the slots
+ */
+function preload ()
+{
+    this.load.path = 'symbols/'
+    this.load.image('symbol1', 'H1.png');
+    this.load.image('symbol2', 'H4.png');
+    this.load.image('symbol3', 'H5.png');
+}
+
+/**
+ * Creates the slot prototype
+ */
+function create ()
+{
+    // Retrieve and set the payout value
+    payoutElem = document.getElementById('payout-value');
+    payoutElem.innerText = payoutTotal;
+
+    // Initialise the slots
+    const slotMachine = document.getElementById('slotMachine');
+    for (var i = 0; i < numberOfSlots; i++) {
+        var slotElem = document.createElement('div');
+        slotElem.classList.add('slot');
+        
+        var optionsElem = document.createElement('div');
+        optionsElem.classList.add('options');
+        
+        slotElem.appendChild(optionsElem);
+
+        slotMachine.appendChild(slotElem);
+    }
+
+    // Retrieve all the resulting slot elements
+    slotElements = document.querySelectorAll('.slot');
+
+    // Set the possible symbols which may be seen in each slot
+    symbols = ['symbols/H1.png', 'symbols/H4.png', 'symbols/H5.png'];
+
+    // Retrieve and set the remaining number of spins value
+    spinElem = document.getElementById('spin-value');
+    spinElem.innerText = numberOfAvailableSpins;
+
+    // Add a click event to initiate a spin
+    document.querySelector('#spinner').addEventListener('click', spin);
+
+    // Initialises the spin mechanics
+    initialiseSpin(true, 1);
+}
+
+/**
+ * Handles the spin initialisation
+ * @param firstInit {boolean} If set to true, does not start a spin and only initialises the slots. If set to false (by default), a spin is initialised.
+ * @param duration {number} Spin / transition duration of slot
+ */
+function initialiseSpin(firstInit = false, duration = 2) {
+    for (const slot of slotElements) {
+        if (firstInit) {
+            slot.dataset.spinned = '0';
+        } 
+
+        // Retrieve and clone the possible slot options
+        const options = slot.querySelector('.options');
+        var optionsClone = options.cloneNode(false);
+
+        // Populate each slot with a random symbol
+        var pool = [symbols[Math.floor(Math.random() * symbols.length)]];
+
+        // If not the first initialisation, shuffle symbols and set up spin event listeners
+        if (!firstInit) {
+            // Shuffle each slot symbol
+            pool.push(...shuffle(symbols));
+
+            // Add a listener for the start of the spin animation
+            optionsClone.addEventListener(
+                'transitionstart',
+                function () {
+                    slot.dataset.spinned = '1';
+                    this.querySelectorAll('.option').forEach((option) => {
+                        option.style.filter = 'blur(1px)';
+                    });
+                },
+                { once: true }
+            );
+
+            // Add a listener for the end of the spin animation
+            optionsClone.addEventListener(
+                'transitionend',
+                function () {
+                    this.querySelectorAll('.option').forEach((option, index) => {
+                        option.style.filter = 'blur(0)';
+                        if (index > 0) this.removeChild(option);
+                    });
+                },
+                { once: true }
+            );
+        }
+
+        // Set the slot symbols
+        for (let i = pool.length - 1; i >= 0; i--) {
+            // Each symbol is an img HTML element
+            const option = document.createElement('img');
+            option.classList.add('option');
+            option.setAttribute('src', pool[i]);
+            option.setAttribute('height', slot.clientHeight);
+            option.setAttribute('width', slot.clientWidth);
+            optionsClone.appendChild(option);
+        }
+
+        // Start the spin animation
+        optionsClone.style.transitionDuration = `${duration > 0 ? duration : 1}s`;
+        optionsClone.style.transform = `translateY(-${
+            slot.clientHeight * (pool.length - 1)
+        }px)`;
+        slot.replaceChild(optionsClone, options);
+    }
+}
+
+/**
+ * Handles the spin mechanics
+ * Called via click event
+ */
+async function spin() {
+    if (numberOfAvailableSpins > 0) {
+        // Update the number of available spins
+        numberOfAvailableSpins--;
+        spinElem.innerText = numberOfAvailableSpins;
+    } else {
+        // Do not spin if no more spins are available
+        return;
+    }
+
+    initialiseSpin();
+
+    // Finalise the spin animation
+    for (const slot of slotElements) {
+        const options = slot.querySelector('.options');
+        const duration = parseInt(options.style.transitionDuration);
+        options.style.transform = 'translateY(0)';
+        await new Promise((resolve) => setTimeout(resolve, duration * 100));
+    }
+
+    // Retrieve the slot IDs i.e. the image URLs
+    var result = [];
+    for (const slot of slotElements) {
+        const option = slot.querySelector('.option');
+        result.push(option.src.substring(option.src.lastIndexOf('/')+1));
+    }
+
+    // Calculate the count of each symbol
+    const counts = result.reduce((acc, value) => ({
+        ...acc,
+        [value]: (acc[value] || 0) + 1
+    }), {});
+
+    // Pay out value according to symbol count
+    for (const i in counts) {
+        if (counts[i] == numberOfSlots) {
+            payoutTotal += 5;
+
+            //Add a free spin if all symbols are the same
+            numberOfAvailableSpins += 1;
+            spinElem.innerText = numberOfAvailableSpins;
+        }  else if (counts[i] == numberOfSlots-1) {
+            payoutTotal += 3
+        } else if (counts[i] == numberOfSlots-2) {
+            payoutTotal += 1;
+        }
+
+        payoutElem.innerText = payoutTotal;
+    }
+}
+
+/**
+ * Handles the randomisation of the symbols on every spin
+ */
+function shuffle([...arr]) {
+    let s = arr.length;
+    
+    while (s) {
+      const i = Math.floor(Math.random() * s--);
+      [arr[s], arr[i]] = [arr[i], arr[s]];
+    }
+
+    return arr;
+}
+
+</script>
+
+</body>
+</html>
