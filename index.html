@@ -31,7 +31,7 @@
             #slotPrototype {
                 width: 100%;
                 height: 100%;
-                background: #212121;
+                background: #2d2a2a;
     
                 display: flex;
                 flex-direction: column;
@@ -87,7 +87,10 @@
                         cursor: pointer;
                         font-size: 1.5rem;
                         text-transform: uppercase;
-                        padding: 0.75rem;
+                        padding: 0.75rem 5rem 0.75rem 5rem;
+                        border-radius: 1rem;
+                        background: #d0e521;
+                        filter: drop-shadow(2px 4px 6px black);
                     }
                 }
 
@@ -132,10 +135,8 @@
 <script type="text/javascript">
 
 /* Phaser Config */
-var config = {
+const config = {
     type: Phaser.AUTO,
-    width: 1280,
-    height: 720,
     scene: {
         preload: preload,
         create: create
@@ -146,11 +147,11 @@ var config = {
 const game = new Phaser.Game(config);
 
 const numberOfSlots = 5;            //number of slots i.e. board size
+const symbols = ['symbols/H1.png', 'symbols/H4.png', 'symbols/H5.png'];  //possible symbols in each slot
 
 var payoutTotal = 0;                //total amount of payout / winnings
 var numberOfAvailableSpins = 10;    //number of available spins
-var symbols = [];                   //possible symbols in each slot
-
+                 
 var payoutElem;                     //HTML element displaying the payout value
 var spinElem;                       //HTML element displaying the remaining number of spins value
 var slotElements;                   //all the HTML elements displaying the slots
@@ -191,9 +192,6 @@ function create ()
 
     // Retrieve all the resulting slot elements
     slotElements = document.querySelectorAll('.slot');
-
-    // Set the possible symbols which may be seen in each slot
-    symbols = ['symbols/H1.png', 'symbols/H4.png', 'symbols/H5.png'];
 
     // Retrieve and set the remaining number of spins value
     spinElem = document.getElementById('spin-value');
