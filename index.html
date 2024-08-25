@@ -5,7 +5,7 @@
         <title>AvatarUX Game Developer Prototype Test</title>
         <script src="//cdn.jsdelivr.net/npm/phaser@3.11.0/dist/phaser.js"></script>
 
-        /* Game styling */
+        <!-- Game styling -->
         <style type="text/css">
     
             html,
@@ -109,7 +109,7 @@
 
 <body>
 
-/* Game Layout */
+<!-- Game Layout -->
 <div id="slotPrototype">
     <div class="payout">
         <span>Win Amount:</span> 
@@ -128,7 +128,7 @@
     </div>
 </div>
 
-/* Game Script */
+<!-- Game Script -->
 <script type="text/javascript">
 
 /* Phaser Config */
@@ -305,28 +305,35 @@ async function spin() {
         result.push(option.src.substring(option.src.lastIndexOf('/')+1));
     }
 
-    // Calculate the count of each symbol
-    const counts = result.reduce((acc, value) => ({
-        ...acc,
-        [value]: (acc[value] || 0) + 1
-    }), {});
+    // Check the number of identical sequential symbols
+    var maxIdenticalCount = 1;
+    var prevSymbol = {option: null, count: 1};
+    for (var i = 0; i < result.length; ++i) {
+        const { option, count } = prevSymbol;
+
+        if (count >= numberOfSlots - 2) {
+             maxIdenticalCount = count;
+        } 
+
+        prevSymbol.option = result[i];
+        prevSymbol.count = option === result[i] ? count + 1 : count;
+    }
 
     // Pay out value according to symbol count
-    for (const i in counts) {
-        if (counts[i] == numberOfSlots) {
-            payoutTotal += 5;
+    if (maxIdenticalCount == numberOfSlots) {
+        payoutTotal += 5;
 
-            //Add a free spin if all symbols are the same
-            numberOfAvailableSpins += 1;
-            spinElem.innerText = numberOfAvailableSpins;
-        }  else if (counts[i] == numberOfSlots-1) {
-            payoutTotal += 3
-        } else if (counts[i] == numberOfSlots-2) {
-            payoutTotal += 1;
-        }
-
-        payoutElem.innerText = payoutTotal;
+        //Add a free spin if all symbols are the same
+        numberOfAvailableSpins += 1;
+        spinElem.innerText = numberOfAvailableSpins;
+    }  else if (maxIdenticalCount == numberOfSlots - 1) {
+        payoutTotal += 3
+    } else if (maxIdenticalCount == numberOfSlots - 2) {
+        payoutTotal += 1;
     }
+
+    // Update the payout value display
+    payoutElem.innerText = payoutTotal;
 }
 
 /**
